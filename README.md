@@ -2,6 +2,8 @@
 
 Price-time-priority matching engine in C++20 — zero hot-path allocations, differential-tested, nanosecond latency percentiles.
 
+**[Trade against it in your browser](https://matchbook.mokshsiruvani.com)** — the same engine compiled to WebAssembly, with simulated traders on the other side.
+
 matchbook-cpp is a limit order book and matching engine in modern C++ built the way trading systems are: integer prices, no heap allocation on the hot path, every event deterministic. Correctness is proven by differential testing against a deliberately simple reference engine on millions of random orders, and performance is reported as honest latency percentiles with the machine and flags that produced them.
 
 The author's background is mechatronics — memory layout, fixed-point arithmetic and deterministic timing on embedded systems — which is the same set of instincts low-latency C++ rewards.
@@ -305,6 +307,20 @@ Publishable latency and throughput numbers come from `scripts/run_benchmarks.sh`
 ## Demo
 
 ![Terminal recording: generate a one-million-order flow, replay it on both engines, and differential-test two million operations](assets/demo.gif)
+
+### In the browser
+
+[matchbook.mokshsiruvani.com](https://matchbook.mokshsiruvani.com) runs the engine from `src/` unchanged, compiled to WebAssembly (`web/`). You trade against simulated flow and see every order's place in its queue. The page also carries the reference engine, so a visitor can run the differential test on their own device, and a million-operation speed run whose final book digest must equal the native build's.
+
+`web/engine/bindings.cpp` is the C interface, `web/site/` is the static page (plain JavaScript modules, no framework or bundler) and `web/tests/` checks the browser build against a native build, the drawn queues against the engine's levels, and order previews against what the engine then does. With Emscripten 4.0.15 on `PATH`:
+
+```sh
+web/build.sh --native
+node --test "web/tests/*.test.mjs"
+python3 -m http.server --directory web/dist 8000
+```
+
+Speeds shown on the page come from the visitor's browser and are not comparable with the native tables above, which use a different operation mix. `.github/workflows/web.yml` builds, tests and publishes the page to GitHub Pages from `main`.
 
 ## Limitations
 
