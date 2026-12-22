@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>matchbook: trade against a real matching engine</title>
+<meta name="description" content="A C++ limit order book running in your browser. Place orders, watch them queue and trade, and check the engine's correctness and speed yourself.">
+<meta name="color-scheme" content="light dark">
+<link rel="canonical" href="https://matchbook.mokshsiruvani.com/">
+<meta property="og:title" content="matchbook: trade against a real matching engine">
+<meta property="og:description" content="A C++ limit order book running in your browser. Place orders and watch them queue and trade.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://matchbook.mokshsiruvani.com/">
+<meta property="og:image" content="https://matchbook.mokshsiruvani.com/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/inter-tight.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script>try{const t=localStorage.getItem("theme");if(t)document.documentElement.dataset.theme=t}catch{}</script>
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<a class="skip" href="#demo">Skip to the demo</a>
+
+<header>
+  <a class="wordmark" href="#top">matchbook</a>
+  <nav aria-label="Site">
+    <a href="#check">Check it</a>
+    <a href="#inside">Inside</a>
+    <a href="https://github.com/broiisapro/matchbook-cpp">Code</a>
+    <a class="home" href="https://mokshsiruvani.com">Moksh Siruvani</a>
+    <button type="button" id="theme">Theme</button>
+  </nav>
+</header>
+
+<main id="top">
+  <section class="intro">
+    <h1>Trade against a real matching engine</h1>
+    <p>Every exchange has one program that decides who trades with whom: best price first, then whoever got there first. This is one, written in C++ and running in this tab. The other traders are simulated. The matching isn’t.</p>
+  </section>
+
+  <section id="demo" aria-label="Live order book">
+    <div class="book">
+      <div class="bar">
+        <div class="choices" role="group" aria-label="Simulated trading speed">
+          <button type="button" id="pause" aria-pressed="false">Pause</button>
+          <label><input type="radio" name="speed" value="4" checked><span>4<span class="wide">&nbsp;orders</span>/s</span></label>
+          <label><input type="radio" name="speed" value="60"><span>60/s</span></label>
+          <label><input type="radio" name="speed" value="1000"><span>1,000/s</span></label>
+        </div>
+        <button type="button" id="reset">Start over</button>
+      </div>
+      <div class="stage"><canvas id="book" role="img" aria-label="Order book"></canvas></div>
+      <p class="key"><span class="sell">Selling</span><span class="buy">Buying</span><span class="own">Yours</span> One square is one share. One cluster is one order, and the cluster nearest the price is first in line.</p>
+    </div>
+
+    <div class="desk">
+      <p id="story" role="status" aria-live="polite">Click a price in the book, or send the order below.</p>
+
+      <form id="ticket">
+        <fieldset class="sides">
+          <legend class="unseen">Side</legend>
+          <label class="buy"><input type="radio" name="side" value="0" checked><span>Buy</span></label>
+          <label class="sell"><input type="radio" name="side" value="1"><span>Sell</span></label>
+        </fieldset>
+        <fieldset class="types">
+          <legend class="unseen">Order type</legend>
+          <label><input type="radio" name="type" value="0" checked><span>Limit</span></label>
+          <label><input type="radio" name="type" value="1"><span>Market</span></label>
+          <label><input type="radio" name="type" value="2"><span>IOC</span></label>
+          <label><input type="radio" name="type" value="3"><span>FOK</span></label>
+          <label><input type="radio" name="type" value="4"><span>Post-only</span></label>
+        </fieldset>
+        <p id="meaning"></p>
+        <div class="numbers">
+          <div class="number">
+            <label for="price">Price</label>
+            <div><button type="button" data-step="price:-1" aria-label="Lower price">−</button><input id="price" inputmode="decimal" autocomplete="off"><button type="button" data-step="price:1" aria-label="Raise price">+</button></div>
+          </div>
+          <div class="number">
+            <label for="qty">Shares</label>
+            <div><button type="button" data-step="qty:-5" aria-label="Fewer shares">−</button><input id="qty" inputmode="numeric" autocomplete="off" value="20"><button type="button" data-step="qty:5" aria-label="More shares">+</button></div>
+          </div>
+        </div>
+        <button class="send" id="send">Send</button>
+      </form>
+
+      <div class="holdings">
+        <div><span>Position</span><b id="position">0</b></div>
+        <div><span>Profit</span><b id="profit">$0.00</b></div>
+      </div>
+
+      <div class="orders">
+        <h2>Your open orders</h2>
+        <ul id="orders"></ul>
+        <p id="no-orders">None waiting. A limit order that doesn’t trade right away shows up here.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="tries" aria-labelledby="tries-title">
+    <h2 id="tries-title">Four things to try</h2>
+    <div id="tries">
+      <button type="button" data-try="queue"><b>Get in line</b><span>Buy at the best bid. You go behind everyone already there.</span></button>
+      <button type="button" data-try="sweep"><b>Sweep the book</b><span>One market order bigger than the best price can fill.</span></button>
+      <button type="button" data-try="fok"><b>All or nothing</b><span>Ask for more than there is. Nothing trades.</span></button>
+      <button type="button" data-try="post"><b>Refuse to trade now</b><span>A post-only order that would trade at once gets turned away.</span></button>
+    </div>
+  </section>
+
+  <section class="log-band" aria-labelledby="log-title">
+    <div class="log-head">
+      <h2 id="log-title">What the engine says</h2>
+      <label class="check"><input type="checkbox" id="mine-only"><span>Only my orders</span></label>
+    </div>
+    <ol id="log"></ol>
+  </section>
+
+  <section id="check" aria-labelledby="check-title">
+    <h2 id="check-title">Don’t take my word for it</h2>
+    <div class="proofs">
+      <article>
+        <h3>Is it correct?</h3>
+        <p>There’s a second engine in this page: slow, simple and easy to trust. This sends the same random orders to both, and after every one compares each event and a hash of the entire book.</p>
+        <p class="result"><b id="diff-result">100,000</b><span id="diff-note">random operations, a new seed each time</span></p>
+        <progress id="diff-progress" max="1" value="0" aria-label="Correctness run"></progress>
+        <button type="button" id="diff-run">Compare the engines</button>
+      </article>
+      <article>
+        <h3>Is it fast?</h3>
+        <p>This replays one million prepared operations and times only the engine. The final book’s hash has to equal the one the native build gives for the same orders.</p>
+        <p class="result"><b id="speed-result">1,000,000</b><span id="speed-note">operations, single thread</span></p>
+        <progress id="speed-progress" max="1" value="0" aria-label="Speed run"></progress>
+        <button type="button" id="speed-run">Time the engine</button>
+      </article>
+    </div>
+  </section>
+
+  <section id="inside" aria-labelledby="inside-title">
+    <h2 id="inside-title">How it finds the best price</h2>
+    <p class="lead">Every price has its own slot in an array, and one bit says whether anyone is waiting there. Finding the best price means asking the processor for the first set bit in a group of 64, which takes an instruction or two. These are the live bits from the book above.</p>
+    <div class="live">
+      <div class="bits" id="ask-bits"></div>
+      <div class="bits" id="bid-bits"></div>
+    </div>
+    <div class="ideas">
+      <div><h3>No memory requests</h3><p>Every order lives in a pool set aside at startup. A test counts allocations over a million operations and requires zero.</p></div>
+      <div><h3>Orders link to each other</h3><p>Each order holds the position of its neighbours in line, so cancelling one from the middle of a queue takes no searching.</p></div>
+      <div><h3>Whole numbers only</h3><p>Prices are integer ticks and nothing is ever rounded, so the same orders always give the same book, bit for bit.</p></div>
+    </div>
+  </section>
+
+  <section id="numbers" aria-labelledby="numbers-title">
+    <h2 id="numbers-title">Native speed, measured on an idle Apple M5</h2>
+    <div class="figures">
+      <div class="bars" id="bars"></div>
+      <div class="big">
+        <p><b>30.5M</b> operations a second on a mixed flow, one thread</p>
+        <p><b>25.7 µs</b> from sending an order over TCP to hearing back, typical, on one machine</p>
+        <p><b>10M</b> random operations against the reference engine, 0 mismatches</p>
+      </div>
+    </div>
+    <p class="fine">Nanoseconds per operation: typical, then the time 99% of them beat. Averaged over batches of 128, so one-off spikes are smoothed. <a href="https://github.com/broiisapro/matchbook-cpp#benchmarks">Full tables and method</a>.</p>
+  </section>
+</main>
+
+<footer>
+  <p>Built by <a href="https://mokshsiruvani.com">Moksh Siruvani</a>. The repo has the Python bindings, the network gateway and the write-ups.</p>
+  <a class="cta" href="https://github.com/broiisapro/matchbook-cpp">Read the code on GitHub</a>
+</footer>
+</body>
+</html>

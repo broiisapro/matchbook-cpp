@@ -11,6 +11,9 @@
 build/
 /vcpkg
 vcpkg_installed/
+web/dist/
+web/dist-native/
+web/.deps/
 CMakeUserPresets.json
 .venv/
 __pycache__/

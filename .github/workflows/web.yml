@@ -1,0 +1,84 @@
+# Builds and tests the browser demo in web/, and publishes it to GitHub Pages
+# from main. The engine is compiled from this repository's sources, so engine
+# changes run it too.
+name: web
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "web/**"
+      - "src/**"
+      - "include/**"
+      - "reference/**"
+      - "tools/opgen/**"
+      - "tests/support/**"
+      - ".github/workflows/web.yml"
+  push:
+    branches: [main]
+    paths:
+      - "web/**"
+      - "src/**"
+      - "include/**"
+      - "reference/**"
+      - "tools/opgen/**"
+      - "tests/support/**"
+      - ".github/workflows/web.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  EMSDK_VERSION: 4.0.15
+
+jobs:
+  site:
+    name: site
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v6
+        with:
+          path: ~/emsdk
+          key: emsdk-${{ env.EMSDK_VERSION }}-${{ runner.os }}-${{ runner.arch }}
+      - name: Install Emscripten
+        run: |
+          if [[ ! -d ~/emsdk/upstream ]]; then
+            rm -rf ~/emsdk
+            git clone --quiet --depth 1 --branch "$EMSDK_VERSION" https://github.com/emscripten-core/emsdk.git ~/emsdk
+            ~/emsdk/emsdk install "$EMSDK_VERSION"
+          fi
+          ~/emsdk/emsdk activate "$EMSDK_VERSION"
+      - name: Build
+        run: |
+          source ~/emsdk/emsdk_env.sh
+          web/build.sh --native
+      - name: Test
+        run: node --test "web/tests/*.test.mjs"
+      - name: Package the site
+        if: github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: web/dist
+
+  deploy:
+    name: deploy
+    if: github.ref == 'refs/heads/main'
+    needs: site
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
